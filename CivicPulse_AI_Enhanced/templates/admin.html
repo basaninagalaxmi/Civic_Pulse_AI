@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Admin dashboard | CivicPulse AI{% endblock %}
+{% block content %}
+<section class="hero admin-hero"><p class="eyebrow">MUNICIPAL OPERATIONS · ADMIN VIEW</p><h1>Complaint <span>control room.</span></h1><p>Monitor the workload, identify repeat reports, review location evidence and publish status updates. Citizen follow-ups remain linked to the original issue.</p></section>
+<section class="stats admin-stats">
+  <div><strong>{{ stats.total }}</strong><span>Total issue groups</span></div>
+  <div><strong>{{ stats.pending }}</strong><span>Awaiting action</span></div>
+  <div><strong>{{ stats.progress }}</strong><span>In progress</span></div>
+  <div><strong>{{ stats.resolved }}</strong><span>Resolved</span></div>
+  <div><strong>{{ stats.reports }}</strong><span>Total citizen reports</span></div>
+  <div><strong>{{ stats.recomplaints }}</strong><span>Re-complaints</span></div>
+</section>
+<section class="panel">
+  <div class="section-head"><div><p class="eyebrow">WORKLOAD BY TEAM</p><h2>Department overview</h2><p class="muted">Counts are grouped civic issues, not individual reports.</p></div><a href="{{ url_for('home') }}">← Citizen website</a></div>
+  {% if departments %}<div class="department-grid">{% for dept in departments %}<article class="department-card"><span>{{ dept.department }}</span><strong>{{ dept.total }}</strong><small>{{ dept.open_count }} open · {{ dept.total - dept.open_count }} resolved</small><div class="progress-track"><i style="width:{{ (dept.open_count / dept.total * 100) if dept.total else 0 }}%"></i></div></article>{% endfor %}</div>{% else %}<p class="muted">No department workload yet.</p>{% endif %}
+</section>
+<section class="panel">
+  <div class="section-head"><div><p class="eyebrow">ACTION QUEUE</p><h2>Issue register</h2><p class="muted">Open and high-severity issues appear first. Update status only when an authorised field update is available.</p></div></div>
+  {% if issues %}<div class="table-wrap"><table><thead><tr><th>Issue / age</th><th>Location evidence</th><th>Department</th><th>Reports</th><th>Severity</th><th>Status</th><th>Change status</th></tr></thead><tbody>
+  {% for item in issues %}<tr>
+    <td><b>#{{ item.id }} · {{ item.category }}</b><small class="table-sub">Raised {{ item.created_at }}{% if item.resolved_at %}<br>Resolved {{ item.resolved_at }}{% endif %}</small></td>
+    <td>{{ item.location }}{% if item.latitude is not none and item.longitude is not none %}<small class="table-sub"><a target="_blank" rel="noopener" href="https://www.google.com/maps?q={{ item.latitude }},{{ item.longitude }}">View pin ↗</a></small>{% else %}<small class="table-sub">No GPS pin</small>{% endif %}</td>
+    <td>{{ item.department }}</td><td><b>{{ item.actual_reports }}</b><small class="table-sub">{{ item.report_count }} grouped</small></td>
+    <td><span class="severity severity-{{ item.severity }}">{{ ['','Low','Medium','High'][item.severity] }}</span></td>
+    <td><span class="status status-{{ item.status|lower|replace(' ', '-') }}">{{ item.status }}</span></td>
+    <td><form class="inline-form admin-status-form" method="post" action="{{ url_for('update_status', issue_id=item.id) }}"><select name="status" aria-label="New status for issue {{ item.id }}">{% for s in statuses %}<option {% if s == item.status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select><button type="submit">Update</button></form></td>
+  </tr>{% endfor %}
+  </tbody></table></div>{% else %}<p class="muted">No issues to manage yet.</p>{% endif %}
+</section>
+<section class="panel admin-guidance"><h2>Admin workflow & data notes</h2><div class="tips-grid"><div class="tip"><b>1 · Review evidence</b>Check the complaint description, GPS pin and department before changing status.</div><div class="tip"><b>2 · Keep citizens informed</b>Every status update creates an in-app notification for reports linked to the issue.</div><div class="tip"><b>3 · Watch re-complaints</b>A re-complaint increases the report count and gets its own tracking ID without falsely resolving the issue.</div></div><p class="hint">Nearby offices are sourced from community-maintained OpenStreetMap data and may be incomplete. This dashboard is a demonstration and is not password-protected; add authentication, role-based access, audit logs and verified department contacts before production use.</p></section>
+{% endblock %}

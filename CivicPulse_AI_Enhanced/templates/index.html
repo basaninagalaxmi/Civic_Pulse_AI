@@ -1,0 +1,82 @@
+{% extends "base.html" %}
+{% block title %}CivicPulse AI | Report an issue{% endblock %}
+{% block content %}
+<section class="hero">
+  <p class="eyebrow">SMART CITY · CITIZEN CONNECT</p>
+  <h1>Your city. Your voice. <span>Make it better.</span></h1>
+  <p>Report local civic issues in a few simple steps. CivicPulse AI helps classify reports, identify similar active complaints and keep your tracking information in one place.</p>
+</section>
+<section class="stats">
+  <div><strong>{{ total }}</strong><span>Total issues</span></div>
+  <div><strong>{{ pending }}</strong><span>Pending</span></div>
+  <div><strong>{{ progress }}</strong><span>In progress</span></div>
+  <div><strong>{{ resolved }}</strong><span>Resolved</span></div>
+</section>
+<section class="panel">
+  <p class="eyebrow">CITIZEN REPORTING</p>
+  <h2>Submit a complaint</h2>
+  <p class="muted">Describe what happened and where. Add a photo or GPS location to make the report more useful.</p>
+  <div class="suggestions">
+    <h3>Need help describing the issue?</h3>
+    <p>Choose a starter suggestion. You can edit it before submitting.</p>
+    <div class="suggestion-chips">
+      <button type="button" class="suggestion-chip" data-suggestion="There is a deep pothole on the road near ">Road / pothole</button>
+      <button type="button" class="suggestion-chip" data-suggestion="Garbage has not been collected near ">Garbage collection</button>
+      <button type="button" class="suggestion-chip" data-suggestion="The streetlight is not working near ">Streetlight fault</button>
+      <button type="button" class="suggestion-chip" data-suggestion="Water is leaking continuously near ">Water leakage</button>
+    </div>
+  </div>
+  <form action="{{ url_for('submit') }}" method="post" enctype="multipart/form-data" class="form-grid">
+    <label>Your name (optional)<input name="citizen_name" maxlength="80" placeholder="Name"></label>
+    <label>Phone (optional)<input name="phone" maxlength="20" placeholder="Contact number"></label>
+    <label class="full">Complaint description (optional when a photo is uploaded)<textarea id="complaintDescription" name="description" minlength="8" rows="4" placeholder="Describe the issue, how long it has been happening, and any impact on people or traffic..."></textarea><span class="hint">Tip: include a nearby landmark and specific details. Avoid sharing sensitive personal information.</span></label>
+    <label class="full">Photo of the civic issue (JPG, PNG or WEBP; max 8 MB)<input id="issuePhoto" type="file" name="photo" accept="image/jpeg,image/png,image/webp"></label>
+    <div class="full photo-preview-wrap" id="photoPreviewWrap" hidden><img id="photoPreview" alt="Selected issue photo preview"><span id="photoName"></span></div>
+    <label>Location / landmark<input id="complaintLocation" name="location" required maxlength="160" value="{{ prefill_location }}" placeholder="Street, landmark, area or neighbourhood"></label>
+    <div class="full gps-panel">
+      <strong>Pin the exact complaint location</strong>
+      <p class="muted">Use GPS or tap anywhere on the map to place or move the complaint marker. Nearby mapped civic / government offices are shown when available.</p>
+      <input type="hidden" name="latitude" id="latitude" value="{{ prefill_latitude }}">
+      <input type="hidden" name="longitude" id="longitude" value="{{ prefill_longitude }}">
+      <button type="button" class="secondary-button" id="getLocationBtn">◎ Use my current location</button>
+      <button type="button" class="secondary-button" id="openMapsBtn">Open this pin in Google Maps</button>
+      <p class="hint" id="locationStatus" role="status" aria-live="polite">{% if prefill_latitude and prefill_longitude %}Previous complaint GPS location loaded.{% else %}Tap the map to place a pin, or capture GPS. GPS is optional.{% endif %}</p>
+      <div id="complaintMap" class="civic-map" data-editable="true" data-lat="{{ prefill_latitude }}" data-lon="{{ prefill_longitude }}" data-category="Other"></div>
+      <div class="map-legend"><span>● Complaint pin</span><span>● Nearby mapped offices / civic facilities</span></div>
+      <div id="nearbyPlaces" class="nearby-list" aria-live="polite"><p class="muted">Nearby places will appear after you choose a map location.</p></div>
+    </div>
+    <label>Report source<select name="source"><option>Website</option><option>Phone call (demo)</option><option>Walk-in (demo)</option><option>Social media (demo)</option></select></label>
+    <div class="full tips-grid"><div class="tip"><b>📍 Be specific</b>Add a street name, landmark or GPS location so the issue can be found.</div><div class="tip"><b>📷 Add evidence</b>A clear photo can help AI suggest the issue category and severity.</div><div class="tip"><b>🧾 Keep your ID</b>After submission, save your CP tracking ID to follow updates.</div></div>
+    <p class="hint full">Gemini AI suggests a category, severity and summary. Similar active reports at the same location are checked. AI suggestions may be imperfect and should be reviewed. Photos are analysed in memory and are not stored by this demo.</p>
+    <button class="full" type="submit">Analyse and submit complaint</button>
+  </form>
+</section>
+<section class="panel">
+  <div class="section-head"><div><h2>Recent civic issues</h2><p class="muted">Grouped issues, not individual citizen reports.</p></div><a href="{{ url_for('admin') }}">Open admin dashboard →</a></div>
+  {% if issues %}
+  <div class="table-wrap"><table><thead><tr><th>Issue</th><th>Location</th><th>Department</th><th>Reports</th><th>Severity</th><th>Status</th></tr></thead><tbody>
+  {% for item in issues %}<tr><td>#{{ item.id }} · {{ item.category }}</td><td>{{ item.location }}</td><td>{{ item.department }}</td><td>{{ item.report_count }}</td><td>{{ ['','Low','Medium','High'][item.severity] }}</td><td><span class="status">{{ item.status }}</span></td></tr>{% endfor %}
+  </tbody></table></div>
+  {% else %}<p class="muted">No complaints yet. Submit the first one above.</p>{% endif %}
+</section>
+<script>
+(() => {
+  const input = document.getElementById('issuePhoto');
+  const wrap = document.getElementById('photoPreviewWrap');
+  const preview = document.getElementById('photoPreview');
+  const name = document.getElementById('photoName');
+  const descriptionField = document.getElementById('complaintDescription');
+  document.querySelectorAll('[data-suggestion]').forEach((button) => button.addEventListener('click', () => {
+    const starter = button.dataset.suggestion;
+    descriptionField.value = starter + (descriptionField.value.trim() ? descriptionField.value.trim() : '');
+    descriptionField.focus();
+    descriptionField.setSelectionRange(descriptionField.value.length, descriptionField.value.length);
+  }));
+  if (input) input.addEventListener('change', () => {
+    const file = input.files && input.files[0];
+    if (!file) { wrap.hidden = true; preview.removeAttribute('src'); return; }
+    preview.src = URL.createObjectURL(file); name.textContent = file.name; wrap.hidden = false;
+  });
+})();
+</script>
+{% endblock %}
